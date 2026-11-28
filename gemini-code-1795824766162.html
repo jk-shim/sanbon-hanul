@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>산본교회 한울모임 보고서</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .tab-active { color: #15803d; border-bottom: 3px solid #15803d; font-weight: 700; }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-800 pb-24">
+
+  <!-- Header -->
+  <header class="bg-green-700 text-white p-4 sticky top-0 z-30 shadow-md">
+    <div class="max-w-md mx-auto flex justify-between items-center">
+      <div>
+        <span class="text-xs text-green-200 tracking-wider">산본교회 친교부 소그룹</span>
+        <h1 class="text-xl font-bold">한울모임 모임보고서</h1>
+      </div>
+      <button onclick="toggleSettingsModal(true)" class="p-2 text-green-100 hover:text-white" title="설정">
+        <i class="fa-solid fa-gear text-xl"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Google Sheet Sync Status Banner -->
+  <div class="max-w-md mx-auto bg-green-50 border-b border-green-200 px-4 py-2 flex justify-between items-center text-xs">
+    <div class="flex items-center space-x-1.5" id="syncStatusBadge">
+      <span class="w-2.5 h-2.5 rounded-full bg-gray-400 inline-block"></span>
+      <span class="text-gray-600 font-medium" id="syncStatusText">구글 시트 연동: 로컬 저장 모드</span>
+    </div>
+    <button onclick="toggleSettingsModal(true)" class="text-green-700 font-bold underline">설정</button>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <nav class="max-w-md mx-auto bg-white border-b border-gray-200 sticky top-[69px] z-20">
+    <div class="grid grid-cols-2 text-center text-sm font-medium">
+      <button id="tabWriteBtn" onclick="switchTab('write')" class="py-3.5 tab-active">
+        <i class="fa-solid fa-pen-to-square mr-1"></i> 보고서 작성
+      </button>
+      <button id="tabListBtn" onclick="switchTab('list')" class="py-3.5 text-gray-500 hover:text-gray-700">
+        <i class="fa-solid fa-list-check mr-1"></i> 제출 내역 (<span id="reportCount">0</span>)
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="max-w-md mx-auto p-4">
+
+    <!-- Form Section -->
+    <section id="writeSection" class="bg-white rounded-2xl shadow-sm p-5 border border-gray-100 space-y-5">
+      <form id="reportForm" onsubmit="handleSubmit(event)" class="space-y-4">
+        
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">한울모임 선택 <span class="text-red-500">*</span></label>
+          <select id="meetingSelect" onchange="handleGroupChange(this.value)" required class="w-full text-base p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-600 focus:outline-none bg-gray-50">
+            <option value="">모임을 선택하세요 (20개 모임)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">모임지기</label>
+            <input type="text" id="leaderName" placeholder="선택 시 자동입력" class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-100 text-gray-700" readonly>
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">모임장소</label>
+            <input type="text" id="meetingLocation" placeholder="선택 시 자동입력" class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">모임 일시 <span class="text-red-500">*</span></label>
+          <input type="datetime-local" id="meetingDateTime" required class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">참석 인원 (명) <span class="text-red-500">*</span></label>
+            <input type="number" id="attendeeCount" min="1" placeholder="예: 7" required class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">참석자 명단</label>
+            <input type="text" id="attendees" placeholder="참석자 이름 (쉼표 구분)" class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">모임 활동 내용 및 나눔 후기 <span class="text-red-500">*</span></label>
+          <textarea id="activityNotes" rows="4" placeholder="오늘 진행된 모임 활동 내용과 은혜로운 후기를 적어주세요." required class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">특이사항 및 교회 요청사항</label>
+          <textarea id="specialNotes" rows="2" placeholder="장소, 비품 지원 등 건의사항이 있다면 적어주세요." class="w-full text-base p-3 border border-gray-300 rounded-xl bg-gray-50 focus:ring-2 focus:ring-green-600 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">
+            모임 사진 첨부 <span class="text-xs font-normal text-gray-500">(최대 4장)</span>
+          </label>
+          <div class="border-2 border-dashed border-gray-300 rounded-2xl p-4 text-center bg-gray-50 hover:bg-gray-100 transition">
+            <input type="file" id="photoInput" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden">
+            <label for="photoInput" class="cursor-pointer block">
+              <i class="fa-solid fa-camera text-3xl text-gray-400 mb-1"></i>
+              <p class="text-sm font-semibold text-gray-700">모임 사진 추가하기</p>
+              <p class="text-xs text-gray-400 mt-0.5">터치하여 앨범에서 선택하거나 촬영</p>
+            </label>
+          </div>
+          <div id="photoPreviewContainer" class="grid grid-cols-4 gap-2 mt-3"></div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="w-full py-4 bg-green-700 hover:bg-green-800 text-white font-bold rounded-2xl shadow-md transition duration-150 flex items-center justify-center space-x-2 text-base">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>보고서 저장 및 제출하기</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- List Section -->
+    <section id="listSection" class="hidden space-y-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="font-bold text-gray-700 text-lg">제출된 보고서 목록</h2>
+        <button onclick="exportToCSV()" class="text-xs bg-white border border-gray-300 px-3 py-1.5 rounded-lg shadow-sm font-semibold text-gray-700 flex items-center space-x-1 hover:bg-gray-50">
+          <i class="fa-solid fa-file-excel text-green-600"></i>
+          <span>엑셀(CSV) 저장</span>
+        </button>
+      </div>
+      <div id="reportList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-gray-800 text-lg">구글 시트 연동 설정</h3>
+        <button onclick="toggleSettingsModal(false)" class="text-gray-400 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-gray-600 leading-relaxed">
+        Google Apps Script를 '웹 앱'으로 배포한 URL 주소를 입력하면 보고서 제출 시 교역자 구글 스프레드시트에 자동으로 행이 추가됩니다.
+      </p>
+      <div>
+        <label class="block text-xs font-bold text-gray-700 mb-1">Apps Script 웹 앱 URL</label>
+        <input type="url" id="sheetWebhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-600">
+      </div>
+      <div class="pt-2 flex space-x-2">
+        <button onclick="saveSettings()" class="flex-1 py-3 bg-green-700 text-white rounded-xl font-bold text-sm">설정 저장</button>
+        <button onclick="toggleSettingsModal(false)" class="px-4 py-3 bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HANUL_GROUPS = [
+      { id: 1, category: "신앙성장", name: "성경통독", leader: "남숙자", phone: "010-2280-9083", location: "온라인 (매일 카톡)" },
+      { id: 2, category: "신앙성장", name: "성경필사 (흔적, 그사랑은 진행중)", leader: "김미경", phone: "010-6440-9408", location: "온라인 (월1회/매일 밴드)" },
+      { id: 3, category: "신앙성장", name: "루아댄스 (워십댄스)", leader: "한경화", phone: "010-4239-2912", location: "1층 키즈존" },
+      { id: 4, category: "운동", name: "게이트볼", leader: "임한상", phone: "010-3577-7684", location: "외부" },
+      { id: 5, category: "운동", name: "하테사모 (테니스)", leader: "송태원", phone: "010-3769-2729", location: "외부" },
+      { id: 6, category: "운동", name: "풋살", leader: "안성득", phone: "010-8594-3571", location: "외부 (매월 마지막주일)" },
+      { id: 7, category: "운동", name: "탁구", leader: "오점식", phone: "010-3375-3245", location: "2층 유년부실" },
+      { id: 8, category: "운동", name: "바른자세교정운동 (SNPE)", leader: "김기만", phone: "010-9280-9713", location: "중예배실" },
+      { id: 9, category: "운동", name: "주의 발걸음 (러닝)", leader: "송현희", phone: "010-7311-9967", location: "외부" },
+      { id: 10, category: "운동", name: "산우회 (등산)", leader: "정병진", phone: "010-5298-5369", location: "외부" },
+      { id: 11, category: "운동", name: "자전거 라이딩", leader: "임종백", phone: "010-3958-9799", location: "외부" },
+      { id: 12, category: "자기계발", name: "책·시(詩) (책도읽고, 시도쓰고)", leader: "이은희", phone: "010-2652-5243", location: "1층 나눔실" },
+      { id: 13, category: "자기계발", name: "꽃탐 (꽃꽂이)", leader: "조원자", phone: "010-8366-2210", location: "교회 5층 식당" },
+      { id: 14, category: "자기계발", name: "바둑의품격 (바둑)", leader: "김현", phone: "010-8261-5942", location: "1층 나눔실" },
+      { id: 15, category: "취미", name: "캘리그라피", leader: "김성주", phone: "010-8240-1052", location: "도서관" },
+      { id: 16, category: "취미", name: "색소폰", leader: "임한상", phone: "010-3577-7684", location: "3층 찬양대실" },
+      { id: 17, category: "취미", name: "가배, 쉼 (바리스타)", leader: "경진우", phone: "010-7556-8560", location: "교회 식당" },
+      { id: 18, category: "취미", name: "카펜터스 (목공)", leader: "조연식", phone: "010-2275-7590", location: "외부 또는 교회옥상" },
+      { id: 19, category: "문화", name: "아르떼살롱 (문화관람)", leader: "한경화", phone: "010-4239-2912", location: "외부" },
+      { id: 20, category: "여행", name: "국내선교지여행", leader: "임무진", phone: "010-3735-0066", location: "외부" }
+    ];
+
+    let currentPhotos = [];
+    let reports = JSON.parse(localStorage.getItem('hanul_reports') || '[]');
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initGroupSelect();
+      initCurrentDateTime();
+      loadReports();
+      checkSyncStatus();
+    });
+
+    function initGroupSelect() {
+      const select = document.getElementById('meetingSelect');
+      let currentCat = '';
+      let optGroup = null;
+      HANUL_GROUPS.forEach(g => {
+        if (g.category !== currentCat) {
+          currentCat = g.category;
+          optGroup = document.createElement('optgroup');
+          optGroup.label = `[${currentCat}]`;
+          select.appendChild(optGroup);
+        }
+        const opt = document.createElement('option');
+        opt.value = g.name;
+        opt.textContent = `${g.id}. ${g.name} (${g.leader})`;
+        optGroup.appendChild(opt);
+      });
+    }
+
+    function handleGroupChange(groupName) {
+      const group = HANUL_GROUPS.find(g => g.name === groupName);
+      if (group) {
+        document.getElementById('leaderName').value = group.leader;
+        document.getElementById('meetingLocation').value = group.location;
+      } else {
+        document.getElementById('leaderName').value = '';
+        document.getElementById('meetingLocation').value = '';
+      }
+    }
+
+    function initCurrentDateTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      document.getElementById('meetingDateTime').value = now.toISOString().slice(0, 16);
+    }
+
+    function handlePhotoUpload(e) {
+      const files = Array.from(e.target.files);
+      if (currentPhotos.length + files.length > 4) {
+        alert('사진은 최대 4장까지 첨부 가능합니다.');
+        return;
+      }
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          resizeImage(evt.target.result, 800, (resizedBase64) => {
+            currentPhotos.push(resizedBase64);
+            renderPhotoPreviews();
+          });
+        };
+        reader.readAsDataURL(file);
+      });
+      e.target.value = '';
+    }
+
+    function resizeImage(base64Str, maxWidth, callback) {
+      const img = new Image();
+      img.src = base64Str;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        callback(canvas.toDataURL('image/jpeg', 0.7));
+      };
+    }
+
+    function renderPhotoPreviews() {
+      const container = document.getElementById('photoPreviewContainer');
+      container.innerHTML = '';
+      currentPhotos.forEach((src, idx) => {
+        const div = document.createElement('div');
+        div.className = 'relative rounded-lg overflow-hidden border aspect-square';
+        div.innerHTML = `
+          <img src="${src}" class="w-full h-full object-cover">
+          <button type="button" onclick="removePhoto(${idx})" class="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">&times;</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removePhoto(idx) {
+      currentPhotos.splice(idx, 1);
+      renderPhotoPreviews();
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      const report = {
+        id: Date.now(),
+        meetingName: document.getElementById('meetingSelect').value,
+        leaderName: document.getElementById('leaderName').value,
+        location: document.getElementById('meetingLocation').value,
+        dateTime: document.getElementById('meetingDateTime').value,
+        attendeeCount: document.getElementById('attendeeCount').value,
+        attendees: document.getElementById('attendees').value,
+        activityNotes: document.getElementById('activityNotes').value,
+        specialNotes: document.getElementById('specialNotes').value,
+        photoCount: currentPhotos.length,
+        photos: currentPhotos,
+        submittedAt: new Date().toLocaleString('ko-KR')
+      };
+
+      reports.unshift(report);
+      localStorage.setItem('hanul_reports', JSON.stringify(reports));
+
+      const webhookUrl = localStorage.getItem('hanul_webhook_url');
+      if (webhookUrl) {
+        try {
+          fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(report)
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      alert('모임보고서가 성공적으로 저장되었습니다!');
+      resetForm();
+      loadReports();
+      switchTab('list');
+    }
+
+    function resetForm() {
+      document.getElementById('reportForm').reset();
+      currentPhotos = [];
+      renderPhotoPreviews();
+      initCurrentDateTime();
+    }
+
+    function loadReports() {
+      const listEl = document.getElementById('reportList');
+      document.getElementById('reportCount').textContent = reports.length;
+      if (reports.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-12 text-gray-400 text-sm">작성된 보고서가 없습니다.</div>`;
+        return;
+      }
+      listEl.innerHTML = reports.map(r => `
+        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2">
+          <div class="flex justify-between items-start">
+            <span class="text-xs bg-green-100 text-green-800 font-bold px-2.5 py-1 rounded-full">${r.meetingName}</span>
+            <span class="text-xs text-gray-400">${r.dateTime.replace('T', ' ')}</span>
+          </div>
+          <div class="text-sm font-semibold text-gray-800">모임지기: ${r.leaderName} | 참석 ${r.attendeeCount}명</div>
+          <p class="text-xs text-gray-600 line-clamp-2">${r.activityNotes}</p>
+          <div class="pt-2 flex justify-end space-x-2 border-t border-gray-50 text-xs">
+            <button onclick="copyKakaoFormat(${r.id})" class="text-yellow-700 bg-yellow-50 px-2.5 py-1 rounded-md font-medium">카톡 복사</button>
+            <button onclick="deleteReport(${r.id})" class="text-red-500 bg-red-50 px-2.5 py-1 rounded-md">삭제</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function copyKakaoFormat(id) {
+      const r = reports.find(item => item.id === id);
+      if (!r) return;
+      const text = `[산본교회 한울모임 보고서]\n- 모임명: ${r.meetingName}\n- 일시: ${r.dateTime.replace('T', ' ')}\n- 장소: ${r.location}\n- 모임지기: ${r.leaderName}\n- 참석인원: ${r.attendeeCount}명 (${r.attendees || '명단없음'})\n\n[활동 내용]\n${r.activityNotes}\n\n[특이사항]\n${r.specialNotes || '없음'}`;
+      navigator.clipboard.writeText(text).then(() => alert('카카오톡 양식으로 복사되었습니다. 단톡방에 붙여넣기 하세요!'));
+    }
+
+    function deleteReport(id) {
+      if (!confirm('이 보고서를 삭제하시겠습니까?')) return;
+      reports = reports.filter(r => r.id !== id);
+      localStorage.setItem('hanul_reports', JSON.stringify(reports));
+      loadReports();
+    }
+
+    function switchTab(tab) {
+      if (tab === 'write') {
+        document.getElementById('writeSection').classList.remove('hidden');
+        document.getElementById('listSection').classList.add('hidden');
+        document.getElementById('tabWriteBtn').className = 'py-3.5 tab-active';
+        document.getElementById('tabListBtn').className = 'py-3.5 text-gray-500 hover:text-gray-700';
+      } else {
+        document.getElementById('writeSection').classList.add('hidden');
+        document.getElementById('listSection').classList.remove('hidden');
+        document.getElementById('tabListBtn').className = 'py-3.5 tab-active';
+        document.getElementById('tabWriteBtn').className = 'py-3.5 text-gray-500 hover:text-gray-700';
+      }
+    }
+
+    function exportToCSV() {
+      if (reports.length === 0) return alert('내보낼 보고서 데이터가 없습니다.');
+      let csv = "\uFEFF모임명,모임지기,장소,일시,참석인원,참석자명단,활동내용,특이사항,제출일시\n";
+      reports.forEach(r => {
+        csv += `"${r.meetingName}","${r.leaderName}","${r.location}","${r.dateTime}","${r.attendeeCount}","${r.attendees}","${(r.activityNotes||'').replace(/"/g, '""')}","${(r.specialNotes||'').replace(/"/g, '""')}","${r.submittedAt}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `산본교회_한울모임_종합보고서.csv`;
+      link.click();
+    }
+
+    function toggleSettingsModal(show) {
+      document.getElementById('settingsModal').classList.toggle('hidden', !show);
+      if (show) {
+        document.getElementById('sheetWebhookUrl').value = localStorage.getItem('hanul_webhook_url') || '';
+      }
+    }
+
+    function saveSettings() {
+      const url = document.getElementById('sheetWebhookUrl').value.trim();
+      localStorage.setItem('hanul_webhook_url', url);
+      checkSyncStatus();
+      toggleSettingsModal(false);
+      alert('설정이 저장되었습니다.');
+    }
+
+    function checkSyncStatus() {
+      const url = localStorage.getItem('hanul_webhook_url');
+      const badge = document.getElementById('syncStatusBadge');
+      const text = document.getElementById('syncStatusText');
+      if (url) {
+        badge.children[0].className = 'w-2.5 h-2.5 rounded-full bg-green-500 inline-block';
+        text.textContent = '구글 시트 연동: 자동 동기화 중';
+        text.className = 'text-green-700 font-bold';
+      } else {
+        badge.children[0].className = 'w-2.5 h-2.5 rounded-full bg-gray-400 inline-block';
+        text.textContent = '구글 시트 연동: 로컬 저장 모드';
+        text.className = 'text-gray-600 font-medium';
+      }
+    }
+  </script>
+</body>
+</html>
